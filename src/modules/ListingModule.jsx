@@ -1,11 +1,16 @@
 // src/modules/ListingModule.jsx
-// MODULE 1 — Create Listing (Member: Radia Shahzad)
-// Connected to Express/SQLite backend (/api/listings).
+// MODULE 1 — Create & Manage Listings (Member: Radia Shahzad)
+// Full CRUD connected to Express/SQLite backend (/api/listings) with secure file selection.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { createListing, fetchMyListings, removeListing } from '../data/store';
-import { styles, Notice } from './shared';
+import {
+  createListing,
+  fetchMyListings,
+  removeListing,
+  updateListing,
+} from '../data/store';
+import { styles, Notice, validateSelectedFile } from './shared';
 
 const CATEGORIES = ['Products', 'Services'];
 
@@ -21,7 +26,7 @@ export function validateListing(values) {
   if (!values.category) errors.category = 'Please select a category.';
   else if (!CATEGORIES.includes(values.category)) errors.category = 'Invalid category.';
 
-  const priceText = values.price.trim();
+  const priceText = String(values.price).trim();
   const price = Number(priceText);
   if (!priceText) errors.price = 'Price is required.';
   else if (!Number.isFinite(price) || price <= 0) errors.price = 'Price must be a positive number.';
@@ -39,9 +44,18 @@ export default function ListingModule({ user }) {
   const [myListings, setMyListings] = useState([]);
   const [loading, setLoading] = useState(user.role === 'Seller');
   const [submitting, setSubmitting] = useState(false);
-  const [form, setForm] = useState({ title: '', category: '', price: '', description: '' });
+  const [editingId, setEditingId] = useState(null);
+  const [form, setForm] = useState({
+    title: '',
+    category: '',
+    price: '',
+    description: '',
+    attachmentName: '',
+  });
+  const [fileSummary, setFileSummary] = useState('');
   const [errors, setErrors] = useState({});
   const [notice, setNotice] = useState(null);
+  const fileInputRef = useRef(null);
 
   useEffect(() => {
     if (user.role !== 'Seller') return undefined;
@@ -77,10 +91,56 @@ export default function ListingModule({ user }) {
     );
   }
 
+  const resetForm = () => {
+    setEditingId(null);
+    setForm({ title: '', category: '', price: '', description: '', attachmentName: '' });
+    setFileSummary('');
+    setErrors({});
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
   const handleChange = (e) => {
     const { name, value } = e.target;
     setForm((f) => ({ ...f, [name]: value }));
     setErrors((er) => ({ ...er, [name]: undefined }));
+  };
+
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) {
+      setForm((f) => ({ ...f, attachmentName: '' }));
+      setFileSummary('');
+      setErrors((er) => ({ ...er, attachment: undefined }));
+      return;
+    }
+
+    const check = validateSelectedFile(file);
+    if (!check.valid) {
+      e.target.value = '';
+      setForm((f) => ({ ...f, attachmentName: '' }));
+      setFileSummary('');
+      setErrors((er) => ({ ...er, attachment: check.error }));
+      return;
+    }
+
+    setErrors((er) => ({ ...er, attachment: undefined }));
+    setForm((f) => ({ ...f, attachmentName: file.name }));
+    setFileSummary(check.summary);
+  };
+
+  const handleStartEdit = (item) => {
+    setEditingId(item.id);
+    setForm({
+      title: item.title,
+      category: item.category,
+      price: String(item.price),
+      description: item.description,
+      attachmentName: item.attachmentName || '',
+    });
+    setFileSummary(item.attachmentName ? `${item.attachmentName} (saved)` : '');
+    setErrors({});
+    setNotice(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const handleSubmit = async (e) => {
@@ -95,21 +155,32 @@ export default function ListingModule({ user }) {
 
     setSubmitting(true);
     try {
-      const result = await createListing({
+      const payload = {
         title: form.title.trim(),
         category: form.category,
         price: Number(form.price),
         description: form.description.trim(),
-      });
+        attachmentName: form.attachmentName,
+      };
 
-      setMyListings((prev) => [result.listing, ...prev]);
-      setForm({ title: '', category: '', price: '', description: '' });
-      setNotice({ type: 'success', text: result.message });
+      if (editingId) {
+        const result = await updateListing(editingId, payload);
+        setMyListings((prev) =>
+          prev.map((item) => (item.id === editingId ? result.listing : item))
+        );
+        resetForm();
+        setNotice({ type: 'success', text: result.message });
+      } else {
+        const result = await createListing(payload);
+        setMyListings((prev) => [result.listing, ...prev]);
+        resetForm();
+        setNotice({ type: 'success', text: result.message });
+      }
     } catch (err) {
       if (err.fieldErrors && Object.keys(err.fieldErrors).length > 0) {
         setErrors(err.fieldErrors);
       }
-      setNotice({ type: 'error', text: err.message || 'Could not publish listing.' });
+      setNotice({ type: 'error', text: err.message || 'Could not save listing.' });
     } finally {
       setSubmitting(false);
     }
@@ -119,6 +190,7 @@ export default function ListingModule({ user }) {
     try {
       const result = await removeListing(id);
       setMyListings((prev) => prev.filter((item) => item.id !== id));
+      if (editingId === id) resetForm();
       setNotice({ type: 'success', text: result.message });
     } catch (err) {
       setNotice({ type: 'error', text: err.message || 'Could not delete listing.' });
@@ -138,7 +210,7 @@ export default function ListingModule({ user }) {
       <Notice notice={notice} />
 
       <div style={styles.card}>
-        <h3>New Product or Service</h3>
+        <h3>{editingId ? 'Edit Listing' : 'New Product or Service'}</h3>
         <form onSubmit={handleSubmit} noValidate>
           <label style={styles.label} htmlFor="title">Title</label>
           <input
@@ -192,9 +264,36 @@ export default function ListingModule({ user }) {
           </p>
           {errors.description && <p style={styles.fieldError}>{errors.description}</p>}
 
-          <button type="submit" style={styles.btn} disabled={submitting}>
-            {submitting ? 'Publishing...' : 'Publish Listing'}
-          </button>
+          <label style={styles.label} htmlFor="listingAttachment">
+            Product / Portfolio File (Optional — JPG, JPEG, PNG, PDF, max 2.00 MB)
+          </label>
+          <input
+            ref={fileInputRef}
+            id="listingAttachment"
+            type="file"
+            accept=".jpg,.jpeg,.png,.pdf"
+            onChange={handleFileChange}
+            style={styles.input}
+          />
+          {errors.attachment && <p style={styles.fieldError}>{errors.attachment}</p>}
+          {fileSummary && !errors.attachment && (
+            <div style={styles.fileOk}>✅ Selected file: {fileSummary}</div>
+          )}
+
+          <div>
+            <button type="submit" style={styles.btn} disabled={submitting}>
+              {submitting
+                ? 'Saving...'
+                : editingId
+                  ? 'Save Changes'
+                  : 'Publish Listing'}
+            </button>
+            {editingId && (
+              <button type="button" style={styles.btnMuted} onClick={resetForm}>
+                Cancel Edit
+              </button>
+            )}
+          </div>
         </form>
       </div>
 
@@ -211,7 +310,8 @@ export default function ListingModule({ user }) {
                 <th style={styles.th}>Title</th>
                 <th style={styles.th}>Category</th>
                 <th style={styles.th}>Price</th>
-                <th style={styles.th}>Action</th>
+                <th style={styles.th}>Attachment</th>
+                <th style={styles.th}>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -220,7 +320,15 @@ export default function ListingModule({ user }) {
                   <td style={styles.td}>{l.title}</td>
                   <td style={styles.td}>{l.category}</td>
                   <td style={styles.td}>${l.price}</td>
+                  <td style={styles.td}>{l.attachmentName || '—'}</td>
                   <td style={styles.td}>
+                    <button
+                      type="button"
+                      style={styles.btnSmall}
+                      onClick={() => handleStartEdit(l)}
+                    >
+                      Edit
+                    </button>
                     <button
                       type="button"
                       style={styles.btnDanger}

@@ -50,6 +50,13 @@ export async function createListing(payload) {
   });
 }
 
+export async function updateListing(id, payload) {
+  return apiRequest(`/api/listings/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function removeListing(id) {
   return apiRequest(`/api/listings/${id}`, {
     method: 'DELETE',
@@ -77,5 +84,11 @@ export async function updateInquiryStatus(ref, status) {
   return apiRequest(`/api/inquiries/${encodeURIComponent(ref)}/status`, {
     method: 'PATCH',
     body: JSON.stringify({ status }),
+  });
+}
+
+export async function cancelInquiry(ref) {
+  return apiRequest(`/api/inquiries/${encodeURIComponent(ref)}`, {
+    method: 'DELETE',
   });
 }

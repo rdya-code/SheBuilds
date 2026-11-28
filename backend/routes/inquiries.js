@@ -1,6 +1,6 @@
 // backend/routes/inquiries.js
 // MODULE 2 — Inquiries & Tracking (Member 2: Hareem Hamid)
-// Implements SQLite persistence, JWT authentication, role-isolated queries, and status updates.
+// Implements SQLite persistence, JWT authentication, role-isolated queries, IDOR protection, and cancellation.
 
 const express = require('express');
 const db = require('../db');
@@ -8,6 +8,17 @@ const { verifyToken, requireRole } = require('../middleware/auth');
 
 const router = express.Router();
 const ALLOWED_STATUSES = ['New', 'In Progress', 'Completed'];
+const ALLOWED_ATTACHMENT_EXT = /\.(jpg|jpeg|png|pdf)$/i;
+
+function sanitizeAttachmentName(raw) {
+  if (typeof raw !== 'string') return { valid: true, value: '' };
+  const cleaned = raw.trim().replace(/^.*[\\/]/, '');
+  if (!cleaned) return { valid: true, value: '' };
+  if (cleaned.length > 120 || !ALLOWED_ATTACHMENT_EXT.test(cleaned)) {
+    return { valid: false, value: '' };
+  }
+  return { valid: true, value: cleaned };
+}
 
 function serializeInquiry(row) {
   return {
@@ -20,6 +31,7 @@ function serializeInquiry(row) {
     customerId: row.customer_id,
     customer: row.customer_name,
     message: row.message,
+    attachmentName: row.attachment_name || '',
     status: row.status,
     createdAt: row.created_at,
   };
@@ -62,6 +74,27 @@ router.get('/', verifyToken, (req, res) => {
   return res.json({ inquiries: rows.map(serializeInquiry) });
 });
 
+// GET /api/inquiries/:ref — single-inquiry lookup with strict IDOR ownership enforcement
+router.get('/:ref', verifyToken, (req, res) => {
+  const ref = typeof req.params.ref === 'string' ? req.params.ref.trim() : '';
+  if (!ref) {
+    return res.status(400).json({ error: 'Inquiry reference is required.' });
+  }
+
+  const inquiry = db.prepare('SELECT * FROM inquiries WHERE ref = ?').get(ref);
+  if (!inquiry) {
+    return res.status(404).json({ error: 'Inquiry not found.' });
+  }
+
+  if (inquiry.customer_id !== req.user.id && inquiry.seller_id !== req.user.id) {
+    return res.status(403).json({
+      error: 'Access Denied: you are not authorized to view this inquiry.',
+    });
+  }
+
+  return res.json({ inquiry: serializeInquiry(inquiry) });
+});
+
 // POST /api/inquiries — Customer-only route to submit a validated inquiry
 router.post('/', verifyToken, requireRole('Customer'), (req, res) => {
   const rawListingId = req.body?.listingId;
@@ -70,6 +103,7 @@ router.post('/', verifyToken, requireRole('Customer'), (req, res) => {
       ? NaN
       : Number(rawListingId);
   const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+  const attachment = sanitizeAttachmentName(req.body?.attachmentName);
 
   const fieldErrors = {};
   if (!Number.isInteger(listingId) || listingId <= 0) {
@@ -81,6 +115,10 @@ router.post('/', verifyToken, requireRole('Customer'), (req, res) => {
     fieldErrors.message = 'Message must be at least 10 characters.';
   } else if (message.length > 300) {
     fieldErrors.message = 'Message must be 300 characters or fewer.';
+  }
+
+  if (!attachment.valid) {
+    fieldErrors.attachment = 'Attachment must be a JPG, JPEG, PNG, or PDF filename.';
   }
 
   if (Object.keys(fieldErrors).length > 0) {
@@ -100,8 +138,8 @@ router.post('/', verifyToken, requireRole('Customer'), (req, res) => {
   const result = db
     .prepare(`
       INSERT INTO inquiries
-        (ref, listing_id, listing_title, seller_id, seller_name, customer_id, customer_name, message, status)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'New')
+        (ref, listing_id, listing_title, seller_id, seller_name, customer_id, customer_name, message, attachment_name, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'New')
     `)
     .run(
       ref,
@@ -111,7 +149,8 @@ router.post('/', verifyToken, requireRole('Customer'), (req, res) => {
       listing.seller_name,
       req.user.id,
       req.user.name,
-      message
+      message,
+      attachment.value
     );
 
   const created = db
@@ -157,6 +196,34 @@ router.patch('/:ref/status', verifyToken, requireRole('Seller'), (req, res) => {
     message: `${ref} is now "${status}".`,
     inquiry: serializeInquiry(updated),
   });
+});
+
+// DELETE /api/inquiries/:ref — Customer-only route to cancel own 'New' inquiry
+router.delete('/:ref', verifyToken, requireRole('Customer'), (req, res) => {
+  const ref = typeof req.params.ref === 'string' ? req.params.ref.trim() : '';
+  if (!ref) {
+    return res.status(400).json({ error: 'Inquiry reference is required.' });
+  }
+
+  const inquiry = db.prepare('SELECT * FROM inquiries WHERE ref = ?').get(ref);
+  if (!inquiry) {
+    return res.status(404).json({ error: 'Inquiry not found.' });
+  }
+
+  if (inquiry.customer_id !== req.user.id) {
+    return res.status(403).json({
+      error: 'Access Denied: you can only cancel your own inquiries.',
+    });
+  }
+
+  if (inquiry.status !== 'New') {
+    return res.status(409).json({
+      error: `Cannot cancel ${ref} because it is already "${inquiry.status}".`,
+    });
+  }
+
+  db.prepare('DELETE FROM inquiries WHERE ref = ? AND customer_id = ?').run(ref, req.user.id);
+  return res.json({ message: `Inquiry ${ref} has been cancelled.` });
 });
 
 module.exports = router;

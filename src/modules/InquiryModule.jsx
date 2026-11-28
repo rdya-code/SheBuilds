@@ -1,16 +1,17 @@
 // src/modules/InquiryModule.jsx
 // MODULE 2 — Inquiries & Tracking (Member: Hareem Hamid)
-// Connected to Express/SQLite backend (/api/inquiries and /api/listings).
+// Connected to Express/SQLite backend (/api/inquiries and /api/listings) with secure file selection.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
+  cancelInquiry,
   createInquiry,
   fetchInquiries,
   fetchListings,
   updateInquiryStatus,
 } from '../data/store';
-import { styles, Notice } from './shared';
+import { styles, Notice, validateSelectedFile } from './shared';
 
 const STATUSES = ['New', 'In Progress', 'Completed'];
 
@@ -37,11 +38,17 @@ export default function InquiryModule({ user }) {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
-  const [form, setForm] = useState({ listingId: preselectedListingId, message: '' });
+  const [form, setForm] = useState({
+    listingId: preselectedListingId,
+    message: '',
+    attachmentName: '',
+  });
+  const [fileSummary, setFileSummary] = useState('');
   const [errors, setErrors] = useState({});
   const [notice, setNotice] = useState(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
+  const fileInputRef = useRef(null);
 
   const isCustomer = user.role === 'Customer';
   const isSeller = user.role === 'Seller';
@@ -91,6 +98,29 @@ export default function InquiryModule({ user }) {
     setErrors((er) => ({ ...er, [name]: undefined }));
   };
 
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) {
+      setForm((f) => ({ ...f, attachmentName: '' }));
+      setFileSummary('');
+      setErrors((er) => ({ ...er, attachment: undefined }));
+      return;
+    }
+
+    const check = validateSelectedFile(file);
+    if (!check.valid) {
+      e.target.value = '';
+      setForm((f) => ({ ...f, attachmentName: '' }));
+      setFileSummary('');
+      setErrors((er) => ({ ...er, attachment: check.error }));
+      return;
+    }
+
+    setErrors((er) => ({ ...er, attachment: undefined }));
+    setForm((f) => ({ ...f, attachmentName: file.name }));
+    setFileSummary(check.summary);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -111,10 +141,13 @@ export default function InquiryModule({ user }) {
       const result = await createInquiry({
         listingId: Number(form.listingId),
         message: form.message.trim(),
+        attachmentName: form.attachmentName,
       });
 
       setInquiries((prev) => [result.inquiry, ...prev]);
-      setForm({ listingId: '', message: '' });
+      setForm({ listingId: '', message: '', attachmentName: '' });
+      setFileSummary('');
+      if (fileInputRef.current) fileInputRef.current.value = '';
       setNotice({ type: 'success', text: result.message });
     } catch (err) {
       if (err.fieldErrors && Object.keys(err.fieldErrors).length > 0) {
@@ -140,6 +173,21 @@ export default function InquiryModule({ user }) {
       setNotice({ type: 'success', text: result.message });
     } catch (err) {
       setNotice({ type: 'error', text: err.message || 'Could not update inquiry status.' });
+    }
+  };
+
+  const handleCancelInquiry = async (ref) => {
+    if (!isCustomer) {
+      setNotice({ type: 'error', text: 'Access Denied: only Customers can cancel inquiries.' });
+      return;
+    }
+
+    try {
+      const result = await cancelInquiry(ref);
+      setInquiries((prev) => prev.filter((item) => item.ref !== ref));
+      setNotice({ type: 'success', text: result.message });
+    } catch (err) {
+      setNotice({ type: 'error', text: err.message || 'Could not cancel inquiry.' });
     }
   };
 
@@ -190,6 +238,22 @@ export default function InquiryModule({ user }) {
             </p>
             {errors.message && <p style={styles.fieldError}>{errors.message}</p>}
 
+            <label style={styles.label} htmlFor="inquiryAttachment">
+              Reference Attachment (Optional — JPG, JPEG, PNG, PDF, max 2.00 MB)
+            </label>
+            <input
+              ref={fileInputRef}
+              id="inquiryAttachment"
+              type="file"
+              accept=".jpg,.jpeg,.png,.pdf"
+              onChange={handleFileChange}
+              style={styles.input}
+            />
+            {errors.attachment && <p style={styles.fieldError}>{errors.attachment}</p>}
+            {fileSummary && !errors.attachment && (
+              <div style={styles.fileOk}>✅ Selected file: {fileSummary}</div>
+            )}
+
             <button type="submit" style={styles.btn} disabled={submitting}>
               {submitting ? 'Sending...' : 'Send Inquiry'}
             </button>
@@ -236,8 +300,9 @@ export default function InquiryModule({ user }) {
                   <th style={styles.th}>Listing</th>
                   <th style={styles.th}>{isCustomer ? 'Seller' : 'Customer'}</th>
                   <th style={styles.th}>Message</th>
+                  <th style={styles.th}>Attachment</th>
                   <th style={styles.th}>Status</th>
-                  {isSeller && <th style={styles.th}>Update</th>}
+                  <th style={styles.th}>Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -247,9 +312,10 @@ export default function InquiryModule({ user }) {
                     <td style={styles.td}>{q.listingTitle}</td>
                     <td style={styles.td}>{isCustomer ? q.seller : q.customer}</td>
                     <td style={styles.td}>{q.message}</td>
+                    <td style={styles.td}>{q.attachmentName || '—'}</td>
                     <td style={styles.td}>{q.status}</td>
-                    {isSeller && (
-                      <td style={styles.td}>
+                    <td style={styles.td}>
+                      {isSeller ? (
                         <select
                           value={q.status}
                           onChange={(e) => handleStatusChange(q.ref, e.target.value)}
@@ -257,8 +323,18 @@ export default function InquiryModule({ user }) {
                         >
                           {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
                         </select>
-                      </td>
-                    )}
+                      ) : q.status === 'New' ? (
+                        <button
+                          type="button"
+                          style={styles.btnDanger}
+                          onClick={() => handleCancelInquiry(q.ref)}
+                        >
+                          Cancel
+                        </button>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

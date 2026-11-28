@@ -83,6 +83,25 @@ export const styles = {
     cursor: 'pointer',
     fontSize: '0.85rem',
   },
+  btnSmall: {
+    padding: '0.35rem 0.7rem',
+    background: '#8b3d61',
+    color: '#fff',
+    border: 'none',
+    borderRadius: '4px',
+    cursor: 'pointer',
+    fontSize: '0.85rem',
+    marginRight: '0.4rem',
+  },
+  fileOk: {
+    marginTop: '0.4rem',
+    padding: '0.45rem 0.75rem',
+    background: '#e8f5e9',
+    color: '#2e7d32',
+    border: '1px solid #a5d6a7',
+    borderRadius: '4px',
+    fontSize: '0.85rem',
+  },
   link: { color: '#8b3d61', fontWeight: 600, textDecoration: 'none' },
   fieldError: { color: '#c62828', fontSize: '0.85rem', margin: '0.25rem 0 0' },
   error: {
@@ -106,6 +125,63 @@ export const styles = {
   td: { textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid #eee', verticalAlign: 'top' },
   row: { display: 'flex', gap: '0.5rem', flexWrap: 'wrap' },
 };
+
+// Client-side file selection validation (Final Activity 8 Part B Task 2)
+// Restricts to .jpg, .jpeg, .png, .pdf and max 2.00 MB.
+const ALLOWED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.pdf'];
+const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'application/pdf'];
+const MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024; // 2.00 MB
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function validateSelectedFile(file) {
+  if (!file) {
+    return { valid: true, error: null, summary: '' };
+  }
+
+  const name = typeof file.name === 'string' ? file.name.trim() : '';
+  const dotIdx = name.lastIndexOf('.');
+  const ext = dotIdx >= 0 ? name.slice(dotIdx).toLowerCase() : '';
+
+  if (!ALLOWED_EXTENSIONS.includes(ext)) {
+    return {
+      valid: false,
+      error: `Unsupported file type (${ext || 'unknown'}). Only JPG, JPEG, PNG, and PDF files are permitted.`,
+      summary: '',
+    };
+  }
+
+  if (file.type && !ALLOWED_MIME_TYPES.includes(file.type)) {
+    return {
+      valid: false,
+      error: `Unsupported file MIME type (${file.type}). Only JPG, JPEG, PNG, and PDF files are permitted.`,
+      summary: '',
+    };
+  }
+
+  if (file.size === 0) {
+    return {
+      valid: false,
+      error: 'Selected file is empty (0 bytes). Please choose a valid file.',
+      summary: '',
+    };
+  }
+
+  if (file.size > MAX_FILE_SIZE_BYTES) {
+    const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+    return {
+      valid: false,
+      error: `File size (${sizeMb} MB) exceeds maximum allowed limit of 2.00 MB.`,
+      summary: '',
+    };
+  }
+
+  const sizeKb = (file.size / 1024).toFixed(1);
+  return {
+    valid: true,
+    error: null,
+    summary: `${name} (${sizeKb} KB)`,
+  };
+}
 
 // Shows a success or error message. Renders nothing when notice is null.
 export function Notice({ notice }) {

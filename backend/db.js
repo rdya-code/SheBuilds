@@ -21,6 +21,14 @@ db.exec('PRAGMA foreign_keys = ON;');
 const schemaSql = fs.readFileSync(SCHEMA_PATH, 'utf8');
 db.exec(schemaSql);
 
+// Safe column migration for pre-existing database files
+for (const table of ['listings', 'inquiries']) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all();
+  if (!cols.some((c) => c.name === 'attachment_name')) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN attachment_name TEXT DEFAULT ''`);
+  }
+}
+
 // Seed demo data once when the database is fresh
 function seedIfEmpty() {
   const { total } = db.prepare('SELECT COUNT(*) AS total FROM users').get();

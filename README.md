@@ -108,6 +108,7 @@
 | **Activity 4** | **Dependency Mapping & Failure Analysis** | Component failure matrix, 10-node dependency graph, React `ErrorBoundary` | ✅ **Completed** |
 | **Activity 5** | **Basic Secure Coding Implementation** | `password_strength_helper.js` integration, XSS sanitization, 2MB file bounds | ✅ **Completed** |
 | **Activity 6** | **Full Backend Development & DB Integration** | Node/Express API, SQLite database, bcrypt hashing, JWT tokens, RBAC endpoints | ✅ **Completed** |
+| **Final Activity 8** | **Project Completion, Security Testing & Validation** | Full CRUD (Edit listing, Cancel inquiry), file validation (`.jpg/.png/.pdf`, 2 MB), IDOR & SQLi tests | ✅ **Completed** |
 
 </details>
 
@@ -210,7 +211,8 @@ graph LR
 |---|---|:---:|---|---|
 | `GET` | `/api/listings` | Public | `?category=Products&search=skincare` | `200 OK` + array of active marketplace listings |
 | `GET` | `/api/listings/mine` | Seller | None (Bearer header) | `200 OK` + listings published by authenticated seller |
-| `POST` | `/api/listings` | Seller | `{ title, category, price, description }` | `201 Created` + newly saved listing record |
+| `POST` | `/api/listings` | Seller | `{ title, category, price, description, attachmentName? }` | `201 Created` + newly saved listing record |
+| `PUT` | `/api/listings/:id` | Seller | `{ title, category, price, description, attachmentName? }` | `200 OK` + updated listing (enforces seller ownership) |
 | `DELETE` | `/api/listings/:id` | Seller | URL param `:id` | `200 OK` (enforces strict ownership check) |
 
 </details>
@@ -222,8 +224,10 @@ graph LR
 | Method | Endpoint | Access | Body / Params | Expected Response |
 |---|---|:---:|---|---|
 | `GET` | `/api/inquiries` | JWT | `?ref=INQ-101&status=New` | `200 OK` + inquiries filtered by role (`customer_id` or `seller_id`) |
-| `POST` | `/api/inquiries` | Customer | `{ listingId, message }` | `201 Created` + auto-generated reference number (`INQ-XXX`) |
+| `GET` | `/api/inquiries/:ref` | JWT | URL param `:ref` | `200 OK` + single inquiry (enforces IDOR ownership check) |
+| `POST` | `/api/inquiries` | Customer | `{ listingId, message, attachmentName? }` | `201 Created` + auto-generated reference number (`INQ-XXX`) |
 | `PATCH` | `/api/inquiries/:ref/status` | Seller | `{ status: "In Progress" }` | `200 OK` + updated inquiry (enforces seller ownership) |
+| `DELETE` | `/api/inquiries/:ref` | Customer | URL param `:ref` | `200 OK` cancels own `'New'` inquiry (enforces ownership) |
 
 </details>
 
