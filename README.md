@@ -89,8 +89,8 @@
 
 | Contributor | Primary Module | Core Responsibilities |
 |---|---|---|
-| **Hareem Hamid**<br>(`Hareem986`) | **Module 2 — Inquiries & Tracking** | • Express & SQLite Backend Architecture (`backend/db.js`, `schema.sql`)<br>• JWT Authentication & Verification Middleware (`backend/middleware/auth.js`)<br>• Inquiries API endpoints (`backend/routes/inquiries.js`)<br>• Customer tracking interface & status filter (`InquiryModule.jsx`)<br>• Server-side phone number privacy masking (`maskPhone`) |
-| **Radia Shahzad**<br>(`rdya-code`) | **Module 1 — Create Listing** | • Initial UI/UX styling & platform design tokens (`App.css`)<br>• Public marketplace catalog & category filter (`Marketplace.jsx`)<br>• Create Listing module & input boundary checks (`ListingModule.jsx`)<br>• Listings API endpoints & ownership checks (`backend/routes/listings.js`)<br>• Seller management dashboard views (`Dashboard.jsx`) |
+| **Hareem Hamid**<br>(`23F-3105` / `Hareem986`) | **Module 2 — Inquiries & Tracking** | • Express & SQLite Backend Architecture (`backend/db.js`, `schema.sql`)<br>• JWT Authentication & Verification Middleware (`backend/middleware/auth.js`)<br>• Inquiries API endpoints (`backend/routes/inquiries.js`)<br>• Customer tracking interface & status filter (`InquiryModule.jsx`)<br>• Server-side phone number privacy masking (`maskPhone`) |
+| **Radia Shehzad**<br>(`23F-3099` / `rdya-code`) | **Module 1 — Create Listing** | • Initial UI/UX styling & platform design tokens (`App.css`)<br>• Public marketplace catalog & category filter (`Marketplace.jsx`)<br>• Create Listing module & input boundary checks (`ListingModule.jsx`)<br>• Listings API endpoints & ownership checks (`backend/routes/listings.js`)<br>• Seller management dashboard views (`Dashboard.jsx`) |
 
 ---
 
@@ -330,6 +330,6 @@ npm run build
 
 <p align="center">
   <strong>SheBuilds — Academic Semester Project for Secure Software Development (SSD)</strong><br>
-  Developed by <strong>Hareem Hamid</strong> (23F-3099) & <strong>Radia Shahzad</strong><br>
+  Developed by <strong>Hareem Hamid (23F-3105)</strong> & <strong>Radia Shehzad (23F-3099)</strong><br>
   FAST National University of Computer & Emerging Sciences
 </p>

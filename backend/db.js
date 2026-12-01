@@ -1,46 +1,33 @@
 // backend/db.js
-// Initializes SQLite database using Node.js built-in node:sqlite (DatabaseSync),
-// creates tables from schema, and seeds initial demo users, listings, and inquiries.
-// All queries use parameterized statements (?) to prevent SQL injection.
+// Unified SQLite layer:
+// - Uses Node.js built-in node:sqlite (DatabaseSync) locally on Node >= 22.5/24 with backend/shebuilds.db
+// - Falls back to pure-WASM sql.js on serverless platforms (e.g. Vercel Node 20/22) using /tmp/shebuilds.db
+// All queries use parameterized placeholders (?) to prevent SQL injection.
 
-const { DatabaseSync } = require('node:sqlite');
 const bcrypt = require('bcryptjs');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
-const DB_PATH = path.join(__dirname, 'shebuilds.db');
 const SCHEMA_PATH = path.join(__dirname, 'schema.sql');
+const LOCAL_DB_PATH = path.join(__dirname, 'shebuilds.db');
+const TMP_DB_PATH = path.join(os.tmpdir(), 'shebuilds.db');
 
-const db = new DatabaseSync(DB_PATH);
+let backendDriver = null; // 'node:sqlite' | 'sql.js'
+let nativeDb = null;
+let sqlJsDb = null;
+let readyPromise = null;
 
-// Single-file journal mode keeps shebuilds.db self-contained for easy backup/submission
-db.exec('PRAGMA journal_mode = DELETE;');
-db.exec('PRAGMA foreign_keys = ON;');
-
-// Execute DDL schema
-const schemaSql = fs.readFileSync(SCHEMA_PATH, 'utf8');
-db.exec(schemaSql);
-
-// Safe column migration for pre-existing database files
-for (const table of ['listings', 'inquiries']) {
-  const cols = db.prepare(`PRAGMA table_info(${table})`).all();
-  if (!cols.some((c) => c.name === 'attachment_name')) {
-    db.exec(`ALTER TABLE ${table} ADD COLUMN attachment_name TEXT DEFAULT ''`);
-  }
-}
-
-// Seed demo data once when the database is fresh
-function seedIfEmpty() {
-  const { total } = db.prepare('SELECT COUNT(*) AS total FROM users').get();
+function seedIfEmpty(dbAdapter) {
+  const { total } = dbAdapter.prepare('SELECT COUNT(*) AS total FROM users').get();
   if (total > 0) return;
 
   const hash = (plain) => bcrypt.hashSync(plain, 10);
 
-  const insertUser = db.prepare(
+  const insertUser = dbAdapter.prepare(
     'INSERT INTO users (name, email, password_hash, role, phone) VALUES (?, ?, ?, ?, ?)'
   );
 
-  // Passwords are stored ONLY as bcrypt hashes, never plaintext
   const fatimaRes = insertUser.run(
     'Fatima Khan',
     'fatima@shebuilds.com',
@@ -67,9 +54,8 @@ function seedIfEmpty() {
   const ayeshaId = Number(ayeshaRes.lastInsertRowid);
   const zaraId = Number(zaraRes.lastInsertRowid);
 
-  // Seed Module 1 Listings (Radia Shahzad)
-  const insertListing = db.prepare(
-    'INSERT INTO listings (title, category, price, description, image_url, seller_id, seller_name) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  const insertListing = dbAdapter.prepare(
+    'INSERT INTO listings (title, category, price, description, image_url, attachment_name, seller_id, seller_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
   );
 
   const l1 = insertListing.run(
@@ -78,6 +64,7 @@ function seedIfEmpty() {
     35,
     'Set of handmade organic skincare products made in small batches.',
     'https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=500&q=80',
+    '',
     fatimaId,
     'Fatima Khan'
   );
@@ -87,6 +74,7 @@ function seedIfEmpty() {
     150,
     'Custom interface and experience design for early-stage startups.',
     'https://images.unsplash.com/photo-1581291518633-83b4ebd1d83e?auto=format&fit=crop&w=500&q=80',
+    '',
     fatimaId,
     'Fatima Khan'
   );
@@ -96,6 +84,7 @@ function seedIfEmpty() {
     60,
     'Intricately hand-woven wall tapestry crafted from natural cotton fibers.',
     'https://images.unsplash.com/photo-1528458876861-544fd1761a91?auto=format&fit=crop&w=500&q=80',
+    '',
     ayeshaId,
     'Ayesha Noor'
   );
@@ -105,6 +94,7 @@ function seedIfEmpty() {
     200,
     'Full-month content calendar, reels strategy, and engagement reporting.',
     'https://images.unsplash.com/photo-1432888498266-38ffec3eaf0a?auto=format&fit=crop&w=500&q=80',
+    '',
     ayeshaId,
     'Ayesha Noor'
   );
@@ -112,11 +102,10 @@ function seedIfEmpty() {
   const l1Id = Number(l1.lastInsertRowid);
   const l2Id = Number(l2.lastInsertRowid);
 
-  // Seed Module 2 Inquiries (Hareem Hamid)
-  const insertInquiry = db.prepare(`
+  const insertInquiry = dbAdapter.prepare(`
     INSERT INTO inquiries
-      (ref, listing_id, listing_title, seller_id, seller_name, customer_id, customer_name, message, status)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (ref, listing_id, listing_title, seller_id, seller_name, customer_id, customer_name, message, attachment_name, status)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
   insertInquiry.run(
@@ -128,6 +117,7 @@ function seedIfEmpty() {
     zaraId,
     'Zara Ahmed',
     'Do you deliver nationwide?',
+    '',
     'New'
   );
   insertInquiry.run(
@@ -139,6 +129,7 @@ function seedIfEmpty() {
     zaraId,
     'Zara Ahmed',
     'Can we discuss a three-page landing site?',
+    '',
     'In Progress'
   );
   insertInquiry.run(
@@ -150,12 +141,141 @@ function seedIfEmpty() {
     zaraId,
     'Zara Ahmed',
     'Thank you for the completed design revisions.',
+    '',
     'Completed'
   );
 
   console.log('Seeded SQLite database with demo users, listings, and inquiries.');
 }
 
-seedIfEmpty();
+function initNativeSqlite() {
+  const { DatabaseSync } = require('node:sqlite');
+  const db = new DatabaseSync(LOCAL_DB_PATH);
+  db.exec('PRAGMA journal_mode = DELETE;');
+  db.exec('PRAGMA foreign_keys = ON;');
+  db.exec(fs.readFileSync(SCHEMA_PATH, 'utf8'));
 
-module.exports = db;
+  for (const table of ['listings', 'inquiries']) {
+    const cols = db.prepare(`PRAGMA table_info(${table})`).all();
+    if (!cols.some((c) => c.name === 'attachment_name')) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN attachment_name TEXT DEFAULT ''`);
+    }
+  }
+
+  nativeDb = db;
+  backendDriver = 'node:sqlite';
+  seedIfEmpty(dbAdapter);
+}
+
+function persistSqlJs() {
+  if (!sqlJsDb) return;
+  try {
+    const data = sqlJsDb.export();
+    fs.writeFileSync(TMP_DB_PATH, Buffer.from(data));
+  } catch {
+    // Ignore write failure in read-only edge cases
+  }
+}
+
+async function initSqlJsAdapter() {
+  if (sqlJsDb) return;
+  const initSqlJs = require('sql.js');
+  const SQL = await initSqlJs();
+
+  let fileBuffer = null;
+  if (fs.existsSync(TMP_DB_PATH)) {
+    fileBuffer = fs.readFileSync(TMP_DB_PATH);
+  } else if (fs.existsSync(LOCAL_DB_PATH)) {
+    fileBuffer = fs.readFileSync(LOCAL_DB_PATH);
+  }
+
+  sqlJsDb = fileBuffer ? new SQL.Database(fileBuffer) : new SQL.Database();
+  sqlJsDb.exec('PRAGMA foreign_keys = ON;');
+  sqlJsDb.exec(fs.readFileSync(SCHEMA_PATH, 'utf8'));
+
+  for (const table of ['listings', 'inquiries']) {
+    const cols = dbAdapter.prepare(`PRAGMA table_info(${table})`).all();
+    if (!cols.some((c) => c.name === 'attachment_name')) {
+      sqlJsDb.exec(`ALTER TABLE ${table} ADD COLUMN attachment_name TEXT DEFAULT ''`);
+    }
+  }
+
+  backendDriver = 'sql.js';
+  seedIfEmpty(dbAdapter);
+  persistSqlJs();
+}
+
+const dbAdapter = {
+  prepare(sql) {
+    if (backendDriver === 'node:sqlite' && nativeDb) {
+      return nativeDb.prepare(sql);
+    }
+    if (!sqlJsDb) {
+      throw new Error('Database is not initialized yet. Call ensureReady() first.');
+    }
+    return {
+      get(...params) {
+        const stmt = sqlJsDb.prepare(sql);
+        try {
+          stmt.bind(params);
+          return stmt.step() ? stmt.getAsObject() : undefined;
+        } finally {
+          stmt.free();
+        }
+      },
+      all(...params) {
+        const stmt = sqlJsDb.prepare(sql);
+        const rows = [];
+        try {
+          stmt.bind(params);
+          while (stmt.step()) {
+            rows.push(stmt.getAsObject());
+          }
+          return rows;
+        } finally {
+          stmt.free();
+        }
+      },
+      run(...params) {
+        sqlJsDb.run(sql, params);
+        const res = sqlJsDb.exec('SELECT last_insert_rowid() AS id, changes() AS changes');
+        const row = res[0]?.values?.[0] || [0, 0];
+        persistSqlJs();
+        return {
+          lastInsertRowid: Number(row[0]),
+          changes: Number(row[1]),
+        };
+      },
+    };
+  },
+  exec(sql) {
+    if (backendDriver === 'node:sqlite' && nativeDb) {
+      return nativeDb.exec(sql);
+    }
+    if (!sqlJsDb) {
+      throw new Error('Database is not initialized yet. Call ensureReady() first.');
+    }
+    const res = sqlJsDb.exec(sql);
+    persistSqlJs();
+    return res;
+  },
+  async ensureReady() {
+    if (backendDriver) return;
+    if (!readyPromise) {
+      readyPromise = initSqlJsAdapter();
+    }
+    await readyPromise;
+  },
+};
+
+// Synchronously use node:sqlite when running locally on Node >= 22.5;
+// on Vercel serverless (unless NODE_ENV forces sql.js), fall back cleanly to sql.js via ensureReady().
+if (!process.env.VERCEL) {
+  try {
+    initNativeSqlite();
+  } catch {
+    // Will initialize via ensureReady() using sql.js
+  }
+}
+
+module.exports = dbAdapter;

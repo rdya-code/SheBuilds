@@ -162,7 +162,7 @@ function AppShell() {
       </main>
 
       <footer className="footer">
-        <p>&copy; 2026 SheBuilds Project — Hareem Hamid & Radia Shahzad. All rights reserved.</p>
+        <p>&copy; 2026 SheBuilds Project — Hareem Hamid (23F-3105) & Radia Shehzad (23F-3099). All rights reserved.</p>
       </footer>
     </div>
   );
