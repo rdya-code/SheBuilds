@@ -34,7 +34,7 @@ export default defineConfig([
     extends: [js.configs.recommended],
     languageOptions: {
       globals: globals.node,
-      sourceType: 'module',
+      sourceType: 'commonjs',
     },
   },
 ])
