@@ -4,6 +4,7 @@
 const express = require('express');
 const cors = require('cors');
 const db = require('./db');
+const { isProduction } = require('./config');
 
 const authRoutes = require('./routes/auth');
 const listingRoutes = require('./routes/listings');
@@ -12,17 +13,19 @@ const inquiryRoutes = require('./routes/inquiries');
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-app.use(
-  cors({
-    origin: [
-      'http://localhost:5173',
-      'http://127.0.0.1:5173',
-      'https://she-builds-flame.vercel.app',
-      /\.vercel\.app$/,
-    ],
-    credentials: true,
-  })
-);
+// Do not advertise which framework is running
+app.disable('x-powered-by');
+// Behind Vercel's proxy, take the client address from the forwarded header
+if (process.env.VERCEL) app.set('trust proxy', 1);
+
+// Only these exact origins may call the API from a browser. Add others with
+// ALLOWED_ORIGINS (comma separated).
+const allowedOrigins = [
+  'https://she-builds-flame.vercel.app',
+  ...(isProduction ? [] : ['http://localhost:5173', 'http://127.0.0.1:5173']),
+  ...(process.env.ALLOWED_ORIGINS || '').split(',').map((o) => o.trim()).filter(Boolean),
+];
+app.use(cors({ origin: allowedOrigins }));
 app.use(express.json({ limit: '100kb' }));
 
 // Basic HTTP security headers
@@ -36,6 +39,9 @@ app.use((req, res, next) => {
 app.use((err, req, res, next) => {
   if (err && err.type === 'entity.parse.failed') {
     return res.status(400).json({ error: 'Invalid JSON request body.' });
+  }
+  if (err && err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Request body is too large.' });
   }
   return next(err);
 });

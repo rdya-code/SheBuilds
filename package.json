@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:security": "node --test --test-reporter=spec tests/security.test.cjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

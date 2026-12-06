@@ -15,7 +15,7 @@ import ListingModule from './modules/ListingModule';
 import InquiryModule from './modules/InquiryModule';
 import { ErrorBoundary } from './modules/shared';
 import { clearSession, getStoredToken, getStoredUser, saveSession } from './api/client';
-import { fetchCurrentUser } from './data/store';
+import { fetchCurrentUser, logoutUser } from './data/store';
 import './App.css';
 
 function AppShell() {
@@ -57,6 +57,8 @@ function AppShell() {
   };
 
   const handleLogout = () => {
+    // Revoke the token on the server first; the request reads it before it is cleared.
+    logoutUser().catch((err) => console.warn('Server logout failed:', err.message));
     clearSession();
     setCurrentUser(null);
     navigate('/login', { replace: true });

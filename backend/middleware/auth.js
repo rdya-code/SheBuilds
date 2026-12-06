@@ -2,12 +2,12 @@
 // Tasks 4 & 5: JWT Authentication & Role-Based Access Control (RBAC) middleware.
 
 const jwt = require('jsonwebtoken');
-
-const JWT_SECRET = process.env.JWT_SECRET || 'shebuilds-jwt-secret-key-2026';
+const db = require('../db');
+const { JWT_SECRET } = require('../config');
 
 /**
  * Verifies the Bearer JWT from the Authorization header.
- * Rejects missing, malformed, tampered, or expired tokens with HTTP 401.
+ * Rejects missing, malformed, tampered, expired, or logged-out tokens with HTTP 401.
  */
 function verifyToken(req, res, next) {
   const authHeader = req.headers.authorization;
@@ -22,7 +22,12 @@ function verifyToken(req, res, next) {
   }
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET);
+    const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+    const revoked =
+      !decoded.jti || db.prepare('SELECT jti FROM revoked_tokens WHERE jti = ?').get(decoded.jti);
+    if (revoked) {
+      return res.status(401).json({ error: 'Session has ended. Please sign in again.' });
+    }
     req.user = decoded;
     return next();
   } catch (err) {

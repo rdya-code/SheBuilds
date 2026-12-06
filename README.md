@@ -124,6 +124,8 @@ All accounts are seeded automatically into `backend/shebuilds.db` upon initial s
 | **Ayesha Noor** | `Seller` | `ayesha@shebuilds.com` | `password123` | Second verified seller to demonstrate data isolation and ownership enforcement |
 | **Zara Ahmed** | `Customer` | `zara@shebuilds.com` | `password123` | Browse marketplace, submit inquiries, view personal inquiry history & status |
 
+> These passwords work on a local server only. A deployed server uses the `DEMO_PASSWORD` environment variable instead.
+
 <details>
 <summary><b>View Role Permission Matrix</b></summary>
 <br>
@@ -198,6 +200,7 @@ graph LR
 |---|---|:---:|---|---|
 | `POST` | `/api/auth/login` | Public | `{ email, password }` | `200 OK` + signed JWT token & user profile |
 | `POST` | `/api/auth/register` | Public | `{ name, email, phone, role, password }` | `201 Created` + token & new user profile |
+| `POST` | `/api/auth/logout` | JWT | None (Bearer header) | `200 OK`; the token is revoked |
 | `GET` | `/api/auth/me` | JWT | None (Bearer header) | `200 OK` + current user profile |
 | `GET` | `/api/auth/sellers` | JWT | None (Bearer header) | `200 OK` + seller list with server-masked phone numbers |
 
@@ -288,6 +291,10 @@ npm run dev
 ---
 
 ## 🧪 Testing & Verification Evidence
+
+**Final security testing:** see [docs/SECURITY_TESTING_REPORT.md](docs/SECURITY_TESTING_REPORT.md). Run the 21 automated security tests with `npm run test:security`.
+
+**Deployment:** set `JWT_SECRET` (32 or more random characters); the deployed API will not start without it.
 
 All functional modules and security controls were validated with automated suites and verified test cases:
 

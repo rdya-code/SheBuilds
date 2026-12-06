@@ -41,3 +41,9 @@ CREATE TABLE IF NOT EXISTS inquiries (
                   CHECK (status IN ('New', 'In Progress', 'Completed')),
   created_at      DATETIME DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Tokens ended by logout, kept until they would have expired anyway
+CREATE TABLE IF NOT EXISTS revoked_tokens (
+  jti        TEXT    PRIMARY KEY,
+  expires_at INTEGER NOT NULL
+);

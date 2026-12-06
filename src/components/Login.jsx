@@ -34,7 +34,6 @@ const s = {
     cursor: 'pointer',
   }),
   title: { margin: '0 0 0.4rem', color: '#8b3d61' },
-  hint: { fontSize: '0.82rem', color: '#666', marginBottom: '1rem', lineHeight: 1.5 },
   label: { display: 'block', fontWeight: 600, marginBottom: '0.3rem', marginTop: '0.9rem' },
   input: {
     width: '100%',
@@ -256,14 +255,6 @@ export default function Login({ onLoginSuccess }) {
       <h3 style={s.title}>
         {mode === 'login' ? 'SheBuilds Login' : 'Join SheBuilds'}
       </h3>
-
-      {mode === 'login' && (
-        <p style={s.hint}>
-          <strong>Demo Seller:</strong> fatima@shebuilds.com | password123
-          <br />
-          <strong>Demo Customer:</strong> zara@shebuilds.com | password123
-        </p>
-      )}
 
       {error && <div style={s.error}>⚠️ {error}</div>}
 

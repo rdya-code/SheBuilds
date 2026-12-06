@@ -1,0 +1,35 @@
+
+> shebuilds@0.0.0 test:security
+> node --test --test-reporter=spec tests/security.test.cjs
+
+JWT_SECRET is not set: using a random secret. Logins end when the server restarts.
+Seeded SQLite database with demo users, listings, and inquiries.
+✔ T1.1 protected routes reject requests without a login (446.8007ms)
+✔ T1.2a a modified token is rejected (3.2128ms)
+✔ T1.2b an unsigned (alg=none) token is rejected (2.0167ms)
+✔ T1.2c a token forged with a secret found in the source code is rejected (2.9581ms)
+✔ T1.3 each role is blocked from the other role's actions (16.791ms)
+✔ T1.4 changing a record identifier does not expose another user's records (17.9112ms)
+✔ T1.5 a token stops working after logout (187.2372ms)
+✔ T2.1a empty input is rejected (7.6317ms)
+✔ T2.1b excessively long or wrongly typed input is rejected (6.04ms)
+✔ T2.1c an oversized request body is refused with 413 (4.5368ms)
+✔ T2.1d malformed JSON is refused without a stack trace (2.3189ms)
+✔ T2.2 HTML/JavaScript input is returned as inert JSON text (10.6977ms)
+✔ T2.3 SQL injection test inputs change nothing (93.2768ms)
+✔ T2.4 unsupported attachment names are refused by the server (11.6542ms)
+✔ T2.5a responses never contain passwords or password hashes (90.6116ms)
+✔ T2.5b a wrong password and an unknown email give the same message (87.1637ms)
+✔ T2.5c the server does not advertise its framework (1.4601ms)
+✔ T2.6 repeated wrong passwords are rate limited (96.3072ms)
+✔ T2.7 CORS only allows the application's own origins (4.726ms)
+✔ P1 a deployed server refuses to start without a strong JWT_SECRET (372.3133ms)
+✔ P2 a deployed server does not accept the published demo password (1250.4931ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3889.5545

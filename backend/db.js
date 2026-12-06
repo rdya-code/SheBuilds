@@ -8,6 +8,30 @@ const bcrypt = require('bcryptjs');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const crypto = require('crypto');
+const { isProduction } = require('./config');
+
+// Password used by the demo accounts on a developer's own machine only.
+const LOCAL_DEMO_PASSWORD = 'password123';
+const DEMO_EMAILS = ['fatima@shebuilds.com', 'ayesha@shebuilds.com', 'zara@shebuilds.com'];
+
+// A deployed server uses DEMO_PASSWORD, or a random value nobody knows if it is not set.
+function demoPassword() {
+  if (process.env.DEMO_PASSWORD) return process.env.DEMO_PASSWORD;
+  return isProduction ? crypto.randomBytes(24).toString('base64url') : LOCAL_DEMO_PASSWORD;
+}
+
+// Replaces the published demo password in an existing database on a deployed server.
+function hardenDemoAccounts(dbAdapter) {
+  if (!isProduction) return;
+  const replacement = bcrypt.hashSync(demoPassword(), 10);
+  for (const email of DEMO_EMAILS) {
+    const user = dbAdapter.prepare('SELECT password_hash FROM users WHERE email = ?').get(email);
+    if (user && bcrypt.compareSync(LOCAL_DEMO_PASSWORD, user.password_hash)) {
+      dbAdapter.prepare('UPDATE users SET password_hash = ? WHERE email = ?').run(replacement, email);
+    }
+  }
+}
 
 const SCHEMA_PATH = path.join(__dirname, 'schema.sql');
 const LOCAL_DB_PATH = path.join(__dirname, 'shebuilds.db');
@@ -50,6 +74,10 @@ CREATE TABLE IF NOT EXISTS inquiries (
   status TEXT NOT NULL DEFAULT 'New' CHECK (status IN ('New', 'In Progress', 'Completed')),
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS revoked_tokens (
+  jti TEXT PRIMARY KEY,
+  expires_at INTEGER NOT NULL
+);
 `;
 
 function getSchemaSql() {
@@ -78,21 +106,21 @@ function seedIfEmpty(dbAdapter) {
   const fatimaRes = insertUser.run(
     'Fatima Khan',
     'fatima@shebuilds.com',
-    hash('password123'),
+    hash(demoPassword()),
     'Seller',
     '+92 300 1234567'
   );
   const ayeshaRes = insertUser.run(
     'Ayesha Noor',
     'ayesha@shebuilds.com',
-    hash('password123'),
+    hash(demoPassword()),
     'Seller',
     '+92 333 7654321'
   );
   const zaraRes = insertUser.run(
     'Zara Ahmed',
     'zara@shebuilds.com',
-    hash('password123'),
+    hash(demoPassword()),
     'Customer',
     '+92 321 9876543'
   );
@@ -212,6 +240,7 @@ function initNativeSqlite() {
   nativeDb = db;
   backendDriver = 'node:sqlite';
   seedIfEmpty(dbAdapter);
+  hardenDemoAccounts(dbAdapter);
 }
 
 function persistSqlJs() {
@@ -249,6 +278,7 @@ async function initSqlJsAdapter() {
 
   backendDriver = 'sql.js';
   seedIfEmpty(dbAdapter);
+  hardenDemoAccounts(dbAdapter);
   persistSqlJs();
 }
 

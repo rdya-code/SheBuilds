@@ -1,0 +1,176 @@
+Seeded SQLite database with demo users, listings, and inquiries.
+✔ T1.1 protected routes reject requests without a login (441.8273ms)
+✔ T1.2a a modified token is rejected (3.1309ms)
+✔ T1.2b an unsigned (alg=none) token is rejected (2.9498ms)
+✖ T1.2c a token forged with a secret found in the source code is rejected (5.0132ms)
+✔ T1.3 each role is blocked from the other role's actions (18.2278ms)
+✔ T1.4 changing a record identifier does not expose another user's records (17.716ms)
+✖ T1.5 a token stops working after logout (181.7274ms)
+✔ T2.1a empty input is rejected (7.8058ms)
+✔ T2.1b excessively long or wrongly typed input is rejected (5.8964ms)
+Unhandled backend error: request entity too large
+✖ T2.1c an oversized request body is refused with 413 (5.4852ms)
+✔ T2.1d malformed JSON is refused without a stack trace (6.3781ms)
+✔ T2.2 HTML/JavaScript input is returned as inert JSON text (13.2071ms)
+✔ T2.3 SQL injection test inputs change nothing (92.8398ms)
+✔ T2.4 unsupported attachment names are refused by the server (6.6016ms)
+✔ T2.5a responses never contain passwords or password hashes (92.4169ms)
+✔ T2.5b a wrong password and an unknown email give the same message (89.7439ms)
+✖ T2.5c the server does not advertise its framework (1.9422ms)
+✖ T2.6 repeated wrong passwords are rate limited (15.698ms)
+✖ T2.7 CORS only allows the application's own origins (7.3477ms)
+✖ P1 a deployed server refuses to start without a strong JWT_SECRET (656.5643ms)
+✖ P2 a deployed server does not accept the published demo password (1181.203ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 13
+ℹ fail 8
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4007.267
+
+✖ failing tests:
+
+test at tests\security.test.cjs:127:1
+✖ T1.2c a token forged with a secret found in the source code is rejected (5.0132ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  200 !== 401
+  
+      at TestContext.<anonymous> (C:\Users\LAPTOP CLINIC\SheBuilds\SheBuilds\SheBuilds\tests\security.test.cjs:129:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 200,
+    expected: 401,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\security.test.cjs:158:1
+✖ T1.5 a token stops working after logout (181.7274ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  404 !== 200
+  
+      at TestContext.<anonymous> (C:\Users\LAPTOP CLINIC\SheBuilds\SheBuilds\SheBuilds\tests\security.test.cjs:162:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 404,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\security.test.cjs:197:1
+✖ T2.1c an oversized request body is refused with 413 (5.4852ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  500 !== 413
+  
+      at TestContext.<anonymous> (C:\Users\LAPTOP CLINIC\SheBuilds\SheBuilds\SheBuilds\tests\security.test.cjs:202:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 500,
+    expected: 413,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\security.test.cjs:266:1
+✖ T2.5c the server does not advertise its framework (1.9422ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  'Express' !== null
+  
+      at TestContext.<anonymous> (C:\Users\LAPTOP CLINIC\SheBuilds\SheBuilds\SheBuilds\tests\security.test.cjs:267:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'Express',
+    expected: null,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\security.test.cjs:270:1
+✖ T2.6 repeated wrong passwords are rate limited (15.698ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  401 !== 429
+  
+      at TestContext.<anonymous> (C:\Users\LAPTOP CLINIC\SheBuilds\SheBuilds\SheBuilds\tests\security.test.cjs:275:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 401,
+    expected: 429,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\security.test.cjs:281:1
+✖ T2.7 CORS only allows the application's own origins (7.3477ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'https://attacker-site.vercel.app'
+  - null
+  
+      at TestContext.<anonymous> (C:\Users\LAPTOP CLINIC\SheBuilds\SheBuilds\SheBuilds\tests\security.test.cjs:286:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'https://attacker-site.vercel.app',
+    expected: null,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\security.test.cjs:304:1
+✖ P1 a deployed server refuses to start without a strong JWT_SECRET (656.5643ms)
+  AssertionError [ERR_ASSERTION]: Expected "actual" to be strictly unequal to: 0
+      at TestContext.<anonymous> (C:\Users\LAPTOP CLINIC\SheBuilds\SheBuilds\SheBuilds\tests\security.test.cjs:306:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 0,
+    operator: 'notStrictEqual',
+    diff: 'simple'
+  }
+
+test at tests\security.test.cjs:310:1
+✖ P2 a deployed server does not accept the published demo password (1181.203ms)
+  AssertionError [ERR_ASSERTION]: sql.js: the asm.js build is deprecated. Use sql-wasm-inline.js (worker.sql-wasm-inline.js for workers) for a single JavaScript file with embedded WebAssembly. WebAssembly support is required. If you cannot migrate, please tell us at https://github.com/sql-js/sql.js/issues/635.
+  
+      at TestContext.<anonymous> (C:\Users\LAPTOP CLINIC\SheBuilds\SheBuilds\SheBuilds\tests\security.test.cjs:327:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'STATUS 200\n',
+    expected: /STATUS 401/,
+    operator: 'match',
+    diff: 'simple'
+  }

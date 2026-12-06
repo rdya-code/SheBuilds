@@ -18,6 +18,11 @@ export async function registerUser(payload) {
   });
 }
 
+// keepalive lets the request finish even if the page is closed right after clicking Logout
+export async function logoutUser() {
+  return apiRequest('/api/auth/logout', { method: 'POST', keepalive: true });
+}
+
 export async function fetchCurrentUser() {
   const data = await apiRequest('/api/auth/me');
   return data.user;

@@ -2,10 +2,13 @@
 // Task 4 & 5: Authentication (Login, Register, Session Verify, Masked Seller Directory).
 
 const express = require('express');
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../db');
-const { verifyToken, JWT_SECRET } = require('../middleware/auth');
+const { verifyToken } = require('../middleware/auth');
+const { limitLogin } = require('../middleware/rateLimit');
+const { JWT_SECRET } = require('../config');
 
 const router = express.Router();
 const JWT_EXPIRES_IN = '8h';
@@ -36,12 +39,13 @@ function issueToken(user) {
       role: user.role,
     },
     JWT_SECRET,
-    { expiresIn: JWT_EXPIRES_IN }
+    // jwtid identifies this one session so that logout can revoke it
+    { expiresIn: JWT_EXPIRES_IN, jwtid: crypto.randomUUID() }
   );
 }
 
 // POST /api/auth/login — verify credentials against bcrypt hash and return signed JWT
-router.post('/login', (req, res) => {
+router.post('/login', limitLogin, (req, res) => {
   const emailRaw = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
 
@@ -113,6 +117,17 @@ router.post('/register', (req, res) => {
     token,
     user: buildPublicUser(created),
   });
+});
+
+// POST /api/auth/logout — revoke the presented token so that it cannot be reused
+router.post('/logout', verifyToken, (req, res) => {
+  const now = Math.floor(Date.now() / 1000);
+  db.prepare('DELETE FROM revoked_tokens WHERE expires_at < ?').run(now);
+  db.prepare('INSERT OR IGNORE INTO revoked_tokens (jti, expires_at) VALUES (?, ?)').run(
+    req.user.jti,
+    req.user.exp
+  );
+  return res.json({ message: 'Logged out.' });
 });
 
 // GET /api/auth/me — verify token and return fresh profile (no password hash)
